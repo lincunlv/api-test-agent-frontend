@@ -23,6 +23,12 @@ export function createAgentApi(baseUrl = '') {
         method: 'POST',
         body
       });
+    },
+    getGitHistory(body) {
+      return request(baseUrl, '/api/agent/tools/get-git-history', {
+        method: 'POST',
+        body
+      });
     }
   };
 }

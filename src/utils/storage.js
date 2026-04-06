@@ -2,7 +2,7 @@ export function loadString(key, fallback = '') {
   return globalThis.localStorage.getItem(key) || fallback;
 }
 
-export function loadTaskHistory(key) {
+export function loadJsonArray(key) {
   try {
     const raw = globalThis.localStorage.getItem(key);
     if (!raw) {
@@ -15,8 +15,16 @@ export function loadTaskHistory(key) {
   }
 }
 
-export function saveTaskHistory(key, value) {
+export function saveJsonArray(key, value) {
   globalThis.localStorage.setItem(key, JSON.stringify(value));
+}
+
+export function loadTaskHistory(key) {
+  return loadJsonArray(key);
+}
+
+export function saveTaskHistory(key, value) {
+  saveJsonArray(key, value);
 }
 
 export function saveString(key, value) {
