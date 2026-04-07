@@ -289,10 +289,6 @@ export function useWorkbench() {
         return;
       }
     }
-    if (!interfaceForm.name || !interfaceForm.path || !interfaceForm.className || !interfaceForm.methodName) {
-      toast(feedback, '请先确认受影响接口和入口方法', 'error');
-      return;
-    }
 
     pipelineSubmitting.value = true;
     const run = createRunRecord({
@@ -723,39 +719,66 @@ function buildDiffRequest(workflowForm, project) {
 }
 
 function buildTaskPayload(context) {
-  const interfaceLabel = context.interfaceForm.name || context.interfaceForm.path || '目标接口';
+  const interfaceLabel = resolveInterfaceLabel(context.interfaceForm);
   const promptMap = {
-    A1: `请基于 ${interfaceLabel} 接口分析调用链路、关键判断与输出结构`,
-    A2: `请基于 ${interfaceLabel} 接口分析可能缺陷、边界场景与风险点`,
-    A3: `请基于 ${interfaceLabel} 接口生成测试用例，覆盖正常、异常与边界场景`,
-    A4: `请基于当前代码 diff 识别直接影响接口、间接受影响接口，并为 ${interfaceLabel} 生成增量回归方案和关联接口测试用例`,
-    A5: `请基于 ${interfaceLabel} 接口生成接口说明、请求响应字段说明和使用示例`
+    A1: interfaceLabel
+      ? `请基于 ${interfaceLabel} 接口分析调用链路、关键判断与输出结构`
+      : '请基于当前代码 diff 分析受影响逻辑、调用链路、关键判断与输出结构',
+    A2: interfaceLabel
+      ? `请基于 ${interfaceLabel} 接口分析可能缺陷、边界场景与风险点`
+      : '请基于当前代码 diff 分析可能缺陷、边界场景、回归风险与观测点',
+    A3: interfaceLabel
+      ? `请基于 ${interfaceLabel} 接口生成测试用例，覆盖正常、异常与边界场景`
+      : '请基于当前代码 diff 生成测试用例，覆盖正常、异常、边界与回归场景',
+    A4: interfaceLabel
+      ? `请基于当前代码 diff 识别直接影响接口、间接受影响接口，并为 ${interfaceLabel} 生成增量回归方案和关联接口测试用例`
+      : '请基于当前代码 diff 识别直接影响接口、间接受影响接口，并生成增量回归方案和关联接口测试用例',
+    A5: interfaceLabel
+      ? `请基于 ${interfaceLabel} 接口生成接口说明、请求响应字段说明和使用示例`
+      : '请基于当前代码 diff 归纳接口说明、请求响应字段变化、兼容性影响和使用示例'
   };
+  const chainData = {
+    repository: {
+      name: context.project ? context.project.repositoryName : undefined,
+      branch: context.workflowForm.headRef || 'HEAD'
+    }
+  };
+  if (hasInterfaceContext(context.interfaceForm)) {
+    chainData.interface = {
+      name: context.interfaceForm.name,
+      path: context.interfaceForm.path,
+      method: context.interfaceForm.method
+    };
+  }
+  if (hasEntryContext(context.interfaceForm)) {
+    chainData.entry = {
+      class_name: context.interfaceForm.className,
+      method_name: context.interfaceForm.methodName,
+      package_name: context.interfaceForm.packageName,
+      parameter_count: normalizeNumber(context.interfaceForm.parameterCount)
+    };
+  }
   return deepTrim({
     taskType: context.skillCode,
     prompt: promptMap[context.skillCode],
-    chainData: {
-      interface: {
-        name: context.interfaceForm.name,
-        path: context.interfaceForm.path,
-        method: context.interfaceForm.method
-      },
-      entry: {
-        class_name: context.interfaceForm.className,
-        method_name: context.interfaceForm.methodName,
-        package_name: context.interfaceForm.packageName,
-        parameter_count: normalizeNumber(context.interfaceForm.parameterCount)
-      },
-      repository: {
-        name: context.project ? context.project.repositoryName : undefined,
-        branch: context.workflowForm.headRef || 'HEAD'
-      }
-    },
+    chainData,
     options: {
       rendererMode: 'llm',
       gitDiffQuery: buildDiffRequest(context.workflowForm, context.project)
     }
   });
+}
+
+function resolveInterfaceLabel(interfaceForm) {
+  return interfaceForm.name || interfaceForm.path || '';
+}
+
+function hasInterfaceContext(interfaceForm) {
+  return Boolean(interfaceForm.name || interfaceForm.path);
+}
+
+function hasEntryContext(interfaceForm) {
+  return Boolean(interfaceForm.className || interfaceForm.methodName || interfaceForm.packageName);
 }
 
 function normalizeInterfaceCandidates(diff) {
